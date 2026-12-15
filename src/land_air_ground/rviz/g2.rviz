@@ -1,0 +1,67 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 248; 250; 252
+    Fixed Frame: map
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Ground grid (1 m)
+      Enabled: true
+      Value: true
+      Alpha: 0.38
+      Color: 157; 175; 189
+      Cell Size: 1
+      Plane: XY
+      Plane Cell Count: 60
+      Reference Frame: map
+      Offset:
+        X: 15
+        Y: 8
+        Z: 0
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Map and paths
+      Enabled: true
+      Value: true
+      Topic:
+        Value: /ground/scene
+      Marker Topic:
+        Value: /ground/scene
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Reference vehicles
+      Enabled: true
+      Value: true
+      Topic:
+        Value: /ground/vehicles
+      Marker Topic:
+        Value: /ground/vehicles
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Depth: 5
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Ground
+      Target Frame: map
+      Angle: 0
+      Scale: 25
+      X: 12
+      Y: 8
+      Value: TopDownOrtho (rviz_default_plugins)
+  Enabled: true
+Window Geometry:
+  Width: 1120
+  Height: 760
+  X: 30
+  Y: 30
