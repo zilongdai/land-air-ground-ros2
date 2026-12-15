@@ -53,7 +53,13 @@ def check(scenario, output):
         assert grid.info.width == (150 if scenario == 'g1' else 120)
         assert len(grid.data) == grid.info.width * grid.info.height
         assert len(messages['vehicles'].markers) == (6 if scenario == 'g1' else 12)
-        assert len(messages['scene'].markers) > 6
+        markers = messages['scene'].markers
+        assert len({(m.ns, m.id) for m in markers}) == len(markers)
+        assert {'cells', 'metres', 'legend', 'axes', 'scale'} <= {m.ns for m in markers}
+        boxes = [m for m in markers if m.ns == 'obstacles']
+        assert len(boxes) == (3 if scenario == 'g1' else 4)
+        assert len({(m.color.r, m.color.g, m.color.b) for m in boxes}) == len(boxes)
+        assert any((output / scenario).glob('*/' + scenario + '.svg'))
         for name in ['baseline_path', 'planned_path']:
             assert messages[name].header.frame_id == 'map'
             assert len(messages[name].poses) > 100

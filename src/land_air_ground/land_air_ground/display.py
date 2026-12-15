@@ -8,12 +8,7 @@ from std_msgs.msg import ColorRGBA, Header
 from visualization_msgs.msg import Marker, MarkerArray
 
 from .simulate import CENTER, FRONT, HALF, L, REAR, RES
-
-BLUE = (0.02, 0.32, 0.65)
-ORANGE = (0.86, 0.32, 0.08)
-INK = (0.12, 0.19, 0.25)
-SLATE = (0.52, 0.61, 0.68)
-GREEN = (0.03, 0.54, 0.36)
+from .figure import BLUE, INK, ORANGE, draw
 
 
 def point(x, y, z):
@@ -25,7 +20,8 @@ def pose(x, y, z=0.0, yaw=0.0):
                 orientation=Quaternion(z=sin(yaw / 2), w=cos(yaw / 2)))
 
 
-def marker(group, idx, kind, location, scale, rgb, alpha=1.0):
+def marker(group, idx, kind, location, scale, color, alpha=1.0):
+    rgb = tuple(int(color[i:i+2], 16) / 255.0 for i in (1, 3, 5))
     return Marker(header=Header(frame_id='map'), ns=group, id=idx, type=kind,
                   action=Marker.ADD, pose=location,
                   scale=Vector3(x=float(scale[0]), y=float(scale[1]), z=float(scale[2])),
@@ -65,43 +61,42 @@ def map_message(scene, stamp):
     return msg
 
 
-def scene_message(scene, trajectories):
-    (width, height), start, goal, boxes = scene
-    items = []
-    border = marker('boundary', 0, Marker.LINE_STRIP, pose(0, 0), (.06, 0, 0), SLATE)
-    border.points = [point(x, y, .02) for x, y in
-                     [(0, 0), (width, 0), (width, height), (0, height), (0, 0)]]
-    items.append(border)
-    for i, (x, y, u, v) in enumerate(boxes):
-        items.append(marker('obstacles', i, Marker.CUBE, pose((x+u)/2, (y+v)/2, .2),
-                            (u-x, v-y, .4), SLATE))
+class Rviz:
+    """Batch segments by layer. Keep the same namespace/id pairs on every replay."""
+    def __init__(self):
+        self.items = []
+        self.counts = {}
 
-    # Orange dashes remain distinguishable where the two plans coincide.
-    for name, data in trajectories.items():
-        baseline = name in ('G1_grid', 'G2_position')
-        kind = Marker.LINE_LIST if baseline else Marker.LINE_STRIP
-        curve = marker(name, 0, kind, pose(0, 0), (.10 if baseline else .14, 0, 0),
-                       ORANGE if baseline else BLUE)
-        if baseline:
-            for i in range(len(data['s_m'])-1):
-                if data['s_m'][i] % .76 < .46:
-                    for j in (i, i+1):
-                        curve.points.append(point(data['x_m'][j], data['y_m'][j], .09))
-        else:
-            curve.points = [point(data['x_m'][i], data['y_m'][i], .06) for i in samples(data)]
-        items.append(curve)
-    for idx, (x, y) in enumerate((start, goal)):
-        items.append(marker('endpoints', idx, Marker.CYLINDER, pose(x, y, .12),
-                            (.44, .44, .12), GREEN if idx == 0 else INK))
-    labels = (['Grid A*', 'Hybrid A*'] if 'G1_grid' in trajectories else
-              ['Position only', 'Position + yaw (90 deg)'])
-    for i, label in enumerate(labels):
-        item = marker('legend', i, Marker.TEXT_VIEW_FACING,
-                      pose(width * (.27 + .46*i), height + .9, .5), (0, 0, .59),
-                      ORANGE if i == 0 else BLUE)
-        item.text = label
-        items.append(item)
-    return MarkerArray(markers=items)
+    def add(self, group, kind, location, scale, color):
+        idx = self.counts.get(group, 0)
+        item = marker(group, idx, kind, location, scale, color)
+        self.counts[group] = idx + 1
+        self.items.append(item)
+        return item
+
+    def lines(self, group, segments, size, color, z):
+        item = self.add(group, Marker.LINE_LIST, pose(0, 0), (size, 0, 0), color)
+        item.points = [p for x, y, u, v in segments for p in (point(x, y, z), point(u, v, z))]
+
+    def curve(self, group, points, size, color, z):
+        item = self.add(group, Marker.LINE_STRIP, pose(0, 0), (size, 0, 0), color)
+        item.points = [point(x, y, z) for x, y in points]
+
+    def box(self, group, bounds, color):
+        x, y, u, v = bounds
+        self.add(group, Marker.CUBE, pose((x+u)/2, (y+v)/2, .2), (u-x, v-y, .4), color)
+
+    def disc(self, group, x, y, radius, color, z):
+        self.add(group, Marker.CYLINDER, pose(x, y, z), (2*radius, 2*radius, .012), color)
+
+    def label(self, group, x, y, text, size, color):
+        self.add(group, Marker.TEXT_VIEW_FACING, pose(x, y, .50), (0, 0, size), color).text = text
+
+
+def scene_message(scene, trajectories):
+    canvas = Rviz()
+    draw(canvas, scene, trajectories)
+    return MarkerArray(markers=canvas.items)
 
 
 def vehicle_message(trajectories, elapsed):

@@ -14,6 +14,7 @@ from visualization_msgs.msg import MarkerArray
 
 from .benchmark import run
 from .display import map_message, path_message, scene_message, vehicle_message
+from .figure import save_svg
 from .simulate import MAPS
 
 
@@ -28,6 +29,10 @@ class GroundPlanner(Node):
             raise ValueError('speed must be finite and positive')
         output, self.data, summary = run(scenario, root)
         scene = MAPS[0 if scenario == 'g1' else 1]
+        try:
+            save_svg(output / (scenario + '.svg'), scene, self.data)
+        except OSError as error:
+            self.get_logger().warning(f'Could not export SVG: {error}')
         self.get_logger().info(f'Exported trajectories and metrics to {output}')
         for name, stats in summary.items():
             self.get_logger().info(

@@ -2,6 +2,14 @@
 
 目标环境为 Ubuntu 22.04、ROS 2 Humble、系统 Python 3.10，采用 ament_python 构建。解压后得到 land_air_ws 工作区，目录名可更改。请把工作区放在 Ubuntu 用户主目录内，避免在 VMware 共享目录中直接构建。包名为 land_air_ground。
 
+## 论文配图版
+
+直接运行 `bash run.sh g1` 或 `bash run.sh g2`。每次启动规划节点（包括 `rviz:=false`）时，终端打印的结果目录里会同时生成 **g1.svg** 或 **g2.svg**。矢量图保留完整路径，省略回放车辆，便于插入论文。单独运行 benchmark 只做数据计算与复核。
+
+浅色细线间距为 0.20 m，主网格间距为 1 m，坐标轴每 2 m 标一次。编号和颜色用于区分固定障碍物，所有障碍的占据值均为 100。障碍物边界、车辆参数、起终点和规划算法沿用原版。绿色圆环表示起点，玫红圆环表示目标点。G2 的蓝色箭头表示约束方案要求的目标航向。
+
+在 RViz2 的 **Map and paths → Namespaces** 中可单独隐藏 `cells`（细网格）、`hatching`（斜纹）等图层。取消勾选 **Reference vehicles** 可查看静态轨迹。原始显示版本保留在 [classic-map 分支](https://github.com/zilongdai/land-air-ground-ros2/tree/classic-map)。
+
 ## 首次运行
 
 在 Ubuntu 文件管理器中进入包含 run.sh 的文件夹，右键选择“在终端打开”。已安装 ROS 2 Humble 的用户可在此终端中执行以下命令。若仅安装了基础版，下面的命令也会补齐可视化和启动组件。
@@ -22,7 +30,7 @@ bash run.sh check
 bash run.sh g1
 ~~~
 
-第一组在 30 m × 16 m 的场景中比较八邻域栅格 A* 与 Hybrid A*。橙色虚线是栅格路径，蓝色实线是 Hybrid A*，仅蓝色轨迹具有时间和速度信息。绿色圆点为起点，深色圆点为目标点。车体矩形表示整车外廓，箭头由后轴中点指向车头。前轮以等效单轨转角示意。灰色长方体表示固定障碍物。
+第一组在 30 m × 16 m 的场景中比较八邻域栅格 A* 与 Hybrid A*。橙色虚线是栅格路径，蓝色实线是 Hybrid A*，仅蓝色轨迹具有时间和速度信息。车体矩形表示整车外廓，箭头由后轴中点指向车头。前轮以等效单轨转角示意。
 
 按 Ctrl+C 停止第一组，等待终端返回后启动第二组。
 
@@ -97,7 +105,7 @@ ros2 topic echo /ground/metrics --qos-durability transient_local --once
 ## VMware 常见问题
 
 - 启动 RViz2 出现黑屏或 OpenGL 报错时，可在当前终端尝试下方命令。它只对这一次启动生效。
-- 若只见网格，确认 Fixed Frame 为 map，使用 Add → By topic 添加 /ground/scene 和 /ground/vehicles 两个 MarkerArray。选择 TopDownOrtho 俯视视角，以鼠标滚轮缩放。
+- 若画面空白或只见网格，确认 Fixed Frame 为 map，使用 Add → By topic 添加 /ground/scene 和 /ground/vehicles 两个 MarkerArray。选择 TopDownOrtho 俯视视角，以鼠标滚轮缩放。
 - 若要区分通信和渲染问题，先运行 bash run.sh check。若出现 Package not found，确认当前终端已加载工作区的 install/setup.bash。
 - 参数与地图在 src/land_air_ground/land_air_ground/simulate.py。轴距 1.20 m、外廓 2.00 m × 1.10 m、等效前轮转角限值 30° 为论文仿真假设。复现实验使用固定工况，调整模型或地图后需重新核定运动原语、目标条件及自检期望值。
 
