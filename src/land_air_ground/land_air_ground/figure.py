@@ -4,7 +4,7 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 
-from .simulate import RES
+from .simulate import FRONT, HALF, L, REAR, RES
 
 INK, MUTED = '#23394e', '#50677a'
 BLUE, ORANGE = '#1553b7', '#e0540b'
@@ -93,7 +93,7 @@ def dashed(data):
     return lines
 
 
-def draw(canvas, scene, trajectories):
+def draw(canvas, scene, trajectories, *, snapshots=False):
     (width, height), start, goal, boxes = scene
     group = 'G1' if 'G1_grid' in trajectories else 'G2'
     base, plan = (('G1_grid', 'G1_hybrid') if group == 'G1' else ('G2_position', 'G2_pose'))
@@ -107,6 +107,9 @@ def draw(canvas, scene, trajectories):
     canvas.curve(plan, points, .17, BLUE, .06)
     canvas.lines(base, dashed(trajectories[base]), .12, ORANGE, .09)
     for (x, y), label, color in ((start, 'Start', GREEN), (goal, 'Goal', RED)):
+        if snapshots and label == 'Goal':
+            canvas.snapshots(trajectories, goal)
+            return
         canvas.disc('endpoint_rims', x, y, .39, WHITE, .11)
         canvas.disc('endpoints', x, y, .31, color, .135)
         canvas.disc('endpoint_centres', x, y, .12, WHITE, .16)
@@ -130,6 +133,58 @@ class Svg:
             f'width="{w*48}" height="{h*48}" font-family="Arial, sans-serif">',
             f'<rect x="-1.8" y="-2" width="{w}" height="{h}" fill="white"/>',
         ]
+
+    def vehicle(self, data, distance, color, dx, dy):
+        """A snapshot about the rear axle, using the same bicycle model as RViz."""
+        s = data['s_m']
+        if distance is not None and distance >= s[-1]:
+            return
+        i = -1 if distance is None else int(np.searchsorted(s, distance))
+        x, y, yaw, steer = (float(data[k][i]) for k in
+                            ('x_m', 'y_m', 'yaw_deg', 'steering_deg'))
+        angle_text = str(round(yaw, 2) or 0.0)
+        # SVG y points down, so positive map yaw and steering rotate negatively.
+        self.parts.append(
+            f'<g class="vehicle" transform="translate({x:.6f} {self.height-y:.6f}) '
+            f'rotate({-yaw:.6f})"><title>s = {s[i]:.2f} m, yaw = {angle_text}°</title>'
+            f'<rect x="{-REAR}" y="{-HALF}" width="{FRONT+REAR}" height="{2*HALF}" '
+            f'fill="white" fill-opacity=".77" stroke="{color}" stroke-width=".055"/>'
+            f'<rect x="{-REAR}" y="{-HALF}" width="{FRONT+REAR}" height="{2*HALF}" '
+            f'fill="{color}" fill-opacity=".16"/>')
+        for axle, angle in ((0., 0.), (L, steer)):
+            for side in (-1, 1):
+                self.parts.append(
+                    f'<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" '
+                    f'fill="{INK}" transform="translate({axle} {side*(HALF-.09)}) '
+                    f'rotate({-angle:.6f})"/>')
+        self.parts.append(
+            f'<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="{color}"/>'
+            f'<circle r=".09" fill="white" stroke="{color}" stroke-width=".055"/></g>')
+        self.parts.append(
+            f'<text class="yaw" x="{x+dx:.4f}" y="{self.height-y-dy+.17:.4f}" '
+            f'text-anchor="middle" font-size=".51" font-weight="600" fill="{color}">'
+            f'ψ = {angle_text}°</text>')
+
+    def snapshots(self, trajectories, goal):
+        # Arc length (m) and label offsets tuned to the two fixed layouts.
+        # None uses the actual final sample, not the requested goal pose.
+        if 'G1_hybrid' in trajectories:
+            for s, dx, dy in [(4, -1.12, 1.55), (8, .9, 1.22), (12, -.78, -2.16),
+                              (16, .5, -1.25), (21, .42, -1.36), (25, .52, 1.22),
+                              (None, 1.22, 1.35)]:
+                self.vehicle(trajectories['G1_hybrid'], s, BLUE, dx, dy)
+            label_offset = (-1.22, -1.29)
+        else:
+            self.vehicle(trajectories['G2_pose'], 6, BLUE, -1.82, .78)
+            self.vehicle(trajectories['G2_position'], 13, ORANGE, -.12, 1.21)
+            self.vehicle(trajectories['G2_pose'], 13, BLUE, 1.10, -1.29)
+            self.vehicle(trajectories['G2_position'], None, ORANGE, 3.22, .26)
+            self.vehicle(trajectories['G2_pose'], None, BLUE, 0, 2.33)
+            label_offset = (-1.58, 1.04)
+        x, y = goal
+        self.disc('goal', x, y, .19, WHITE, 0)
+        self.disc('goal', x, y, .13, RED, 0)
+        self.label('goal', x+label_offset[0], y+label_offset[1], 'Goal', .56, RED)
 
     def lines(self, group, segments, size, color, z):
         path = ''.join(f'M{x:.4f} {self.height-y:.4f}L{u:.4f} {self.height-v:.4f}'
@@ -156,7 +211,7 @@ class Svg:
                           f'{escape(text)}</text>')
 
 
-def save_svg(path, scene, trajectories):
+def save_svg(path, scene, trajectories, *, snapshots=True):
     canvas = Svg(*scene[0])
-    draw(canvas, scene, trajectories)
+    draw(canvas, scene, trajectories, snapshots=snapshots)
     path.write_text('\n'.join(canvas.parts + ['</svg>', '']), encoding='utf-8')

@@ -62,10 +62,42 @@
 <circle cx="2" cy="13" r="0.31" fill="#007650"/>
 <circle cx="2" cy="13" r="0.12" fill="#ffffff"/>
 <text x="2" y="14.1660" text-anchor="middle" font-size="0.56" font-weight="600" fill="#007650">Start</text>
-<circle cx="19" cy="5" r="0.39" fill="#ffffff"/>
-<circle cx="19" cy="5" r="0.31" fill="#b12455"/>
-<circle cx="19" cy="5" r="0.12" fill="#ffffff"/>
-<text x="19" y="4.2160" text-anchor="middle" font-size="0.56" font-weight="600" fill="#b12455">Goal</text>
-<path d="M19.0000 3.5500L19.0000 1.8200M18.7700 2.2000L19.0000 1.8200M19.2300 2.2000L19.0000 1.8200" stroke="#1553b7" stroke-width="0.085"/>
-<text x="20.47" y="2.7350" text-anchor="middle" font-size="0.5" font-weight="600" fill="#1553b7">90 deg</text>
+<g class="vehicle" transform="translate(7.344460 11.122092) rotate(-52.500000)"><title>s = 6.00 m, yaw = 52.5°</title><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="white" fill-opacity=".77" stroke="#1553b7" stroke-width=".055"/><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="#1553b7" fill-opacity=".16"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 0.4600000000000001) rotate(-0.000000)"/>
+<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="#1553b7"/><circle r=".09" fill="white" stroke="#1553b7" stroke-width=".055"/></g>
+<text class="yaw" x="5.5245" y="10.5121" text-anchor="middle" font-size=".51" font-weight="600" fill="#1553b7">ψ = 52.5°</text>
+<g class="vehicle" transform="translate(12.268191 6.368091) rotate(-13.750000)"><title>s = 13.00 m, yaw = 13.75°</title><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="white" fill-opacity=".77" stroke="#e0540b" stroke-width=".055"/><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="#e0540b" fill-opacity=".16"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 -0.4600000000000001) rotate(14.670743)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 0.4600000000000001) rotate(14.670743)"/>
+<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="#e0540b"/><circle r=".09" fill="white" stroke="#e0540b" stroke-width=".055"/></g>
+<text class="yaw" x="12.1482" y="5.3281" text-anchor="middle" font-size=".51" font-weight="600" fill="#e0540b">ψ = 13.75°</text>
+<g class="vehicle" transform="translate(12.901101 7.777850) rotate(-0.000000)"><title>s = 13.00 m, yaw = 0.0°</title><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="white" fill-opacity=".77" stroke="#1553b7" stroke-width=".055"/><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="#1553b7" fill-opacity=".16"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 0.4600000000000001) rotate(-0.000000)"/>
+<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="#1553b7"/><circle r=".09" fill="white" stroke="#1553b7" stroke-width=".055"/></g>
+<text class="yaw" x="14.0011" y="9.2379" text-anchor="middle" font-size=".51" font-weight="600" fill="#1553b7">ψ = 0.0°</text>
+<g class="vehicle" transform="translate(18.875517 5.076045) rotate(-7.500000)"><title>s = 19.80 m, yaw = 7.5°</title><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="white" fill-opacity=".77" stroke="#e0540b" stroke-width=".055"/><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="#e0540b" fill-opacity=".16"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 0.4600000000000001) rotate(-0.000000)"/>
+<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="#e0540b"/><circle r=".09" fill="white" stroke="#e0540b" stroke-width=".055"/></g>
+<text class="yaw" x="22.0955" y="4.9860" text-anchor="middle" font-size=".51" font-weight="600" fill="#e0540b">ψ = 7.5°</text>
+<g class="vehicle" transform="translate(18.986973 4.863443) rotate(-90.000000)"><title>s = 21.00 m, yaw = 90.0°</title><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="white" fill-opacity=".77" stroke="#1553b7" stroke-width=".055"/><rect x="-0.4" y="-0.55" width="2.0" height="1.1" fill="#1553b7" fill-opacity=".16"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(0.0 0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 -0.4600000000000001) rotate(-0.000000)"/>
+<rect x="-.19" y="-.06" width=".38" height=".12" rx=".025" fill="#23394e" transform="translate(1.2 0.4600000000000001) rotate(-0.000000)"/>
+<path d="M0 -.07 H1.06 V-.22 L1.48 0 L1.06 .22 V.07 H0 Z" fill="#1553b7"/><circle r=".09" fill="white" stroke="#1553b7" stroke-width=".055"/></g>
+<text class="yaw" x="18.9870" y="2.7034" text-anchor="middle" font-size=".51" font-weight="600" fill="#1553b7">ψ = 90.0°</text>
+<circle cx="19" cy="5" r="0.19" fill="#ffffff"/>
+<circle cx="19" cy="5" r="0.13" fill="#b12455"/>
+<text x="17.42" y="4.1560" text-anchor="middle" font-size="0.56" font-weight="600" fill="#b12455">Goal</text>
 </svg>
