@@ -1,0 +1,106 @@
+# 陆空两栖平台｜第三章地面轨迹规划
+
+目标环境为 Ubuntu 22.04、ROS 2 Humble、系统 Python 3.10，采用 ament_python 构建。解压后得到 land_air_ws 工作区，目录名可更改。请把工作区放在 Ubuntu 用户主目录内，避免在 VMware 共享目录中直接构建。包名为 land_air_ground。
+
+## 首次运行
+
+在 Ubuntu 文件管理器中进入包含 run.sh 的文件夹，右键选择“在终端打开”。已安装 ROS 2 Humble 的用户可在此终端中执行以下命令。若仅安装了基础版，下面的命令也会补齐可视化和启动组件。
+
+~~~bash
+source /opt/ros/humble/setup.bash
+echo "$ROS_DISTRO"
+sudo apt update
+sudo apt install -y python3-colcon-common-extensions python3-numpy ros-humble-rviz2 ros-humble-ros2launch ros-humble-rclpy ros-humble-nav-msgs ros-humble-geometry-msgs ros-humble-std-msgs ros-humble-visualization-msgs
+bash run.sh check
+~~~
+
+输出 PASS g1 和 PASS g2 表示真实 ROS 2 发布与订阅均通过。该检查在临时目录写入数据，无需桌面显示。脚本以普通用户运行，调用 colcon 构建本工作区并加载环境。若启用了 Anaconda，请先在系统终端退出相应环境，以免 Python 解释器与 ROS 2 不匹配。
+
+## 两组可视化
+
+~~~bash
+bash run.sh g1
+~~~
+
+第一组在 30 m × 16 m 的场景中比较八邻域栅格 A* 与 Hybrid A*。橙色虚线是栅格路径，蓝色实线是 Hybrid A*，仅蓝色轨迹具有时间和速度信息。绿色圆点为起点，深色圆点为目标点。车体矩形表示整车外廓，箭头由后轴中点指向车头。前轮以等效单轨转角示意。灰色长方体表示固定障碍物。
+
+按 Ctrl+C 停止第一组，等待终端返回后启动第二组。
+
+~~~bash
+bash run.sh g2
+~~~
+
+第二组比较仅限制终点位置的橙色基线和同时限制位置、航向的蓝色轨迹。两车按各自规划时间同步播放，先到的一辆停在终点等待。轨迹重合时两车在俯视图中会相互遮挡。为便于观察，两种颜色的车体使用不同渲染高度。两辆车代表同一平台在两种条件下的独立仿真。场景使用固定的 map 坐标系，单位为米。
+
+每次启动均调用搜索算法，节点等待车辆标记有订阅者后开始回放。默认按实际规划时间播放，最后一辆车停车后保留 3 秒再循环。下列命令按二倍速播放一次后停留，便于观察终端位姿。播放倍速不改变导出的轨迹时间。
+
+~~~bash
+bash run.sh g2 speed:=2.0 loop:=false
+~~~
+
+## 论文数据与复核
+
+~~~bash
+bash run.sh benchmark
+~~~
+
+同时计算两组四个方案，先预热一次，再轮换次序重复计时 20 次，最后以 1 mm 步长独立复核轨迹。常规可视化仅计算一次。两种模式均输出结果，计时应以 benchmark 模式的统计量为准。默认写入 ~/land_air_results/ 下的 g1、g2 或 all 子目录，每次运行使用独立时间戳。命令行会打印实际路径。
+
+| 结果文件 | 内容 |
+|---|---|
+| G1_grid.csv | 栅格折线路径，折点保留两侧航向 |
+| G1_hybrid.csv | 连续转向与速度规划结果 |
+| G2_position.csv | 仅约束终点位置的停车轨迹 |
+| G2_pose.csv | 指定 90° 航向的停车轨迹 |
+| metrics.json | 路径长度、净距、终端误差、耗时分位数等 |
+| timing_ms.csv | 各次搜索耗时，单位 ms |
+| nodes.json、maps.json | 原始节点和两幅地图定义 |
+
+参考数据为固定场景下的仿真结果。第一组路径长度分别约 31.599 m 和 31.200 m，栅格航向突变 17 次。第二组长度分别为 19.80 m 和 21.00 m，末端航向分别为 7.50° 和 90.00°。搜索耗时会随虚拟机环境变化。CSV 中 x_m 和 y_m 指后轴中点，yaw_deg 为航向角，clearance_m 为采样外廓净距，t_s 为规划时间。速度单位为 m/s，加速度为 m/s²，曲率为 m⁻¹，前轮转角为度。栅格路径的折点没有可直接执行的转向过渡。RViz2 根据时间插值显示规划结果，验证对象为几何路径与参考轨迹。闭环跟踪误差、轮胎力与接触动力学须由相应控制或物理模型获得。
+
+## 标准 ROS 2 命令
+
+若使用已有工作区，可单独复制 src/land_air_ground 到该工作区的 src 目录。以下命令与脚本的可视化功能对应。
+
+~~~bash
+source /opt/ros/humble/setup.bash
+colcon build --packages-select land_air_ground
+source install/setup.bash
+ros2 launch land_air_ground ground.launch.py scenario:=g1
+~~~
+
+将 g1 改为 g2 可切换场景。附加 rviz:=false 时只启动节点。单独计算第一组并将计时次数改为 5 次，可执行下列命令。
+
+~~~bash
+ros2 run land_air_ground benchmark --scenario g1 --repeat 5
+~~~
+
+在另一个终端中可检查话题。
+
+~~~bash
+source /opt/ros/humble/setup.bash
+ros2 topic list
+ros2 topic echo /ground/metrics --qos-durability transient_local --once
+~~~
+
+| 话题 | 类型 | 内容 |
+|---|---|---|
+| /ground/map | nav_msgs/msg/OccupancyGrid | 原始障碍栅格，分辨率 0.20 m |
+| /ground/baseline_path | nav_msgs/msg/Path | 橙色对照路径 |
+| /ground/planned_path | nav_msgs/msg/Path | 蓝色规划路径 |
+| /ground/metrics | std_msgs/msg/String | JSON 指标 |
+| /ground/scene | visualization_msgs/msg/MarkerArray | 障碍物、路径、标识 |
+| /ground/vehicles | visualization_msgs/msg/MarkerArray | 20 Hz 参考位姿回放 |
+
+前四项使用可靠、瞬态本地的服务质量设置，供后加入的订阅者读取。Path 消息为显示用几何采样，完整时间序列以 CSV 为准。两个 MarkerArray 使用可靠、易失的设置。地图和路径标记每秒重发。
+
+## VMware 常见问题
+
+- 启动 RViz2 出现黑屏或 OpenGL 报错时，可在当前终端尝试下方命令。它只对这一次启动生效。
+- 若只见网格，确认 Fixed Frame 为 map，使用 Add → By topic 添加 /ground/scene 和 /ground/vehicles 两个 MarkerArray。选择 TopDownOrtho 俯视视角，以鼠标滚轮缩放。
+- 若要区分通信和渲染问题，先运行 bash run.sh check。若出现 Package not found，确认当前终端已加载工作区的 install/setup.bash。
+- 参数与地图在 src/land_air_ground/land_air_ground/simulate.py。轴距 1.20 m、外廓 2.00 m × 1.10 m、等效前轮转角限值 30° 为论文仿真假设。复现实验使用固定工况，调整模型或地图后需重新核定运动原语、目标条件及自检期望值。
+
+~~~bash
+LIBGL_ALWAYS_SOFTWARE=1 bash run.sh g1
+~~~
