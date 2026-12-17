@@ -122,3 +122,17 @@ ros2 topic echo /ground/metrics --qos-durability transient_local --once
 ~~~bash
 LIBGL_ALWAYS_SOFTWARE=1 bash run.sh g1
 ~~~
+
+
+## 第3、4组空中轨迹规划
+
+新增 `land_air_flight` 功能包（ROS 2 Humble）。两组共享三维体素地图，含 3D A* / 3D Lazy Theta* 对比、凸安全走廊、五次 Bézier 轨迹与飞行时间调整。
+
+```bash
+sudo apt install -y python3-numpy python3-pil ros-humble-rviz2
+bash run_air.sh g3
+bash run_air.sh g4
+bash run_air.sh benchmark
+```
+
+完整说明见 [空中仿真 README](src/land_air_flight/README.md)。
