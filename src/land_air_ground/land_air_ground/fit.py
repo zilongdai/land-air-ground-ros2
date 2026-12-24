@@ -106,10 +106,16 @@ def fit(nodes):
 
 
 
-def fit_baseline(nodes):
-    params = fit(nodes)
-    result = integrate(params,basis(len(params)+1,DS),DS)
+def verify_fitted_reference(params, x, y):
+    """Independent 1 mm check, separate from planning-time measurements."""
     fine = integrate(params,basis(len(params)+1,.001),.001)
     assert separation(SCENE,*fine[:3]).min()>=GAP
-    assert np.hypot(fine[0][::10]-result[0],fine[1][::10]-result[1]).max()<.0001
+    assert np.hypot(fine[0][::10]-x,fine[1][::10]-y).max()<.0001
+
+
+def fit_baseline(nodes, *, validate_fine=True):
+    params = fit(nodes)
+    result = integrate(params,basis(len(params)+1,DS),DS)
+    if validate_fine:
+        verify_fitted_reference(params,result[0],result[1])
     return analyse_fit(SCENE,*result),params

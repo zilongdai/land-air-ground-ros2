@@ -70,6 +70,11 @@ def check(scenario, output):
             assert messages[name].header.frame_id == 'map'
             assert len(messages[name].poses) > 100
         stats = json.loads(messages['metrics'].data)
+        for name,values in stats.items():
+            if not name.endswith('_fit'):
+                assert values['total_median_ms']>=values['median_ms']>0
+                assert values['postprocess_median_ms']>0
+        assert any((output / scenario).glob('*/timing_full_ms.csv'))
         if scenario == 'g1':
             assert stats['G1_grid']['corners'] == 17
             assert stats['G1_traditional']['curvature_jumps'] == 20

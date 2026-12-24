@@ -1,4 +1,5 @@
 """Independent fine-step quadrature of the saved curvature sequences."""
+import csv
 import json
 import numpy as np
 from .simulate import MAPS, DK, DA, STEP, L, RATE, LAT, TOL
@@ -7,6 +8,26 @@ from .evaluate import separation
 def verify(output):
     nodes=json.loads((output/'nodes.json').read_text())
     stats=json.loads((output/'metrics.json').read_text())
+    timing_file = output/'timing_full_ms.csv'
+    if timing_file.exists():
+        with timing_file.open(newline='',encoding='utf-8') as handle:
+            timings = list(csv.DictReader(handle))
+        assert {row['algorithm'] for row in timings}==set(nodes)
+        counts=[]
+        for name in nodes:
+            rows=[row for row in timings if row['algorithm']==name]
+            values=np.array([[float(row[key]) for key in
+                              ('search_ms','postprocess_ms','total_ms')] for row in rows])
+            assert len(rows)>0 and np.all(values>0)
+            assert [int(row['trial']) for row in rows]==list(range(1,len(rows)+1))
+            assert np.allclose(values[:,0]+values[:,1],values[:,2],rtol=0,atol=1e-7)
+            for prefix,column in (('',0),('postprocess_',1),('total_',2)):
+                expected=np.percentile(values[:,column],[25,50,75])
+                assert np.allclose(expected,[stats[name][prefix+k] for k in
+                                              ('q1_ms','median_ms','q3_ms')])
+            counts.append(len(rows))
+        assert len(set(counts))==1
+        print('Complete planning timings checked:',counts[0],'trials per algorithm')
     for name,(path,_) in nodes.items():
         data=np.genfromtxt(output/(name+'.csv'),delimiter=',',names=True)
         scene=MAPS[int(name[1])-1]

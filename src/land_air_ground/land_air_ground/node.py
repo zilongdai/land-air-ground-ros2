@@ -39,6 +39,11 @@ class GroundPlanner(Node):
                 f"{name}: length={stats['length_m']:.3f} m, "
                 f"clearance={stats['clearance_m']:.3f} m, "
                 f"terminal yaw={stats['yaw_deg']:.2f} deg")
+            if not name.endswith('_fit'):
+                self.get_logger().info(
+                    f"{name}: search={stats['median_ms']:.2f} ms, "
+                    f"postprocess={stats['postprocess_median_ms']:.2f} ms, "
+                    f"complete planning={stats['total_median_ms']:.2f} ms")
 
         self.duration = max(t['t_s'][-1] for name,t in self.data.items()
                             if 't_s' in t and not name.endswith('_fit'))

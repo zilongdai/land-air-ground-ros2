@@ -1,0 +1,68 @@
+{
+  "environment": {
+    "processor": "Intel Core i7-14650HX",
+    "os": "Windows",
+    "python": "3.12",
+    "blas_threads": 1,
+    "repetitions": 20,
+    "warmup_runs_per_algorithm": 1
+  },
+  "timing_scope": "Search through feasible time-parameterized reference trajectory; excludes I/O and independent 1 mm audit.",
+  "ms": {
+    "G1_grid": {
+      "q1_ms": 38.31125,
+      "median_ms": 39.21295,
+      "q3_ms": 40.285725,
+      "postprocess_q1_ms": 109.867025,
+      "postprocess_median_ms": 116.7961,
+      "postprocess_q3_ms": 125.081625,
+      "total_q1_ms": 149.06482499999998,
+      "total_median_ms": 156.87925,
+      "total_q3_ms": 165.2169
+    },
+    "G1_traditional": {
+      "q1_ms": 21.318424999999998,
+      "median_ms": 21.7316,
+      "q3_ms": 22.177525000000003,
+      "postprocess_q1_ms": 70.80135,
+      "postprocess_median_ms": 73.87795,
+      "postprocess_q3_ms": 78.70564999999999,
+      "total_q1_ms": 92.5129,
+      "total_median_ms": 96.6125,
+      "total_q3_ms": 100.3155
+    },
+    "G1_hybrid": {
+      "q1_ms": 24.473575,
+      "median_ms": 24.9224,
+      "q3_ms": 25.6374,
+      "postprocess_q1_ms": 5.7534,
+      "postprocess_median_ms": 5.9186499999999995,
+      "postprocess_q3_ms": 6.1167750000000005,
+      "total_q1_ms": 30.3649,
+      "total_median_ms": 30.7849,
+      "total_q3_ms": 31.999675000000003
+    },
+    "G2_position": {
+      "q1_ms": 17.726950000000002,
+      "median_ms": 18.362650000000002,
+      "q3_ms": 19.098075,
+      "postprocess_q1_ms": 3.9400999999999997,
+      "postprocess_median_ms": 4.01205,
+      "postprocess_q3_ms": 4.1363,
+      "total_q1_ms": 21.748725,
+      "total_median_ms": 22.50895,
+      "total_q3_ms": 23.25575
+    },
+    "G2_pose": {
+      "q1_ms": 218.54705,
+      "median_ms": 220.4404,
+      "q3_ms": 222.9573,
+      "postprocess_q1_ms": 4.289675,
+      "postprocess_median_ms": 4.5097000000000005,
+      "postprocess_q3_ms": 4.663975,
+      "total_q1_ms": 222.68927499999998,
+      "total_median_ms": 224.81965,
+      "total_q3_ms": 229.315925
+    }
+  }
+}
