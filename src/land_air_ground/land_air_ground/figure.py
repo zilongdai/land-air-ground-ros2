@@ -8,6 +8,7 @@ from .simulate import FRONT, HALF, L, REAR, RES
 
 INK, MUTED = '#23394e', '#50677a'
 BLUE, ORANGE = '#1553b7', '#e0540b'
+TEAL = '#008575'
 GREEN, RED, WHITE = '#007650', '#b12455', '#ffffff'
 # Fill, fine hatch and outline. Colour identifies an obstacle, not a cost.
 PALETTE = (
@@ -61,8 +62,18 @@ def obstacle(canvas, index, bounds):
 
 
 def legend(canvas, width, height, group):
-    base, plan = (('Grid A*', 'Hybrid A*') if group == 'G1'
-                  else ('Position only', 'Position + yaw'))
+    if group == 'G1':
+        y = height + 1
+        for x,label,color in [(1.0,'Grid A*',ORANGE),(10.0,'Traditional Hybrid A*',TEAL),
+                              (21.0,'Improved Hybrid A*',BLUE)]:
+            canvas.lines('legend',[(x,y,x+1.5,y)],.13,color,.04)
+            canvas.label('legend',x+4.8,y,label,.44,INK)
+        x=width-2.5
+        canvas.lines('scale',[(x-1,-1.05,x+1,-1.05)]+
+                     [(t,-1.15,t,-.95) for t in (x-1,x,x+1)],.06,INK,.04)
+        canvas.label('scale',x,-1.5,'2 m',.44,INK)
+        return
+    base, plan = 'Improved: position', 'Improved: pose'
     y = height + 1
     canvas.label('legend', 2, y, group, .66, INK)
     canvas.lines('legend', [(3.35, y-.38, 3.35, y+.38)], .04, '#b7c5d0', .02)
@@ -82,7 +93,7 @@ def dashed(data):
     """Split at exact dash boundaries and keep every turn within each dash."""
     s, x, y = (data[key] for key in ('s_m', 'x_m', 'y_m'))
     # Duplicate arc lengths mark grid corners. Sample continuous curves at 5 cm.
-    indices = np.where(np.diff(s) == 0)[0] if 't_s' not in data else np.arange(0, len(s), 5)
+    indices = np.where(np.diff(s) == 0)[0] if 'kappa_per_m' not in data else np.arange(0, len(s), 5)
     vertices = s[indices]
     lines = []
     for a in np.arange(0, s[-1], .72):
@@ -105,6 +116,8 @@ def draw(canvas, scene, trajectories, *, snapshots=False):
     data = trajectories[plan]
     points = list(zip(data['x_m'][::5], data['y_m'][::5]))
     canvas.curve(plan, points, .17, BLUE, .06)
+    if group == 'G1':
+        canvas.lines('G1_traditional', dashed(trajectories['G1_traditional']), .14,TEAL,.075)
     canvas.lines(base, dashed(trajectories[base]), .12, ORANGE, .09)
     for (x, y), label, color in ((start, 'Start', GREEN), (goal, 'Goal', RED)):
         if snapshots and label == 'Goal':
@@ -215,3 +228,4 @@ def save_svg(path, scene, trajectories, *, snapshots=True):
     canvas = Svg(*scene[0])
     draw(canvas, scene, trajectories, snapshots=snapshots)
     path.write_text('\n'.join(canvas.parts + ['</svg>', '']), encoding='utf-8')
+

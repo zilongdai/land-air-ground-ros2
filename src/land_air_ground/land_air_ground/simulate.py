@@ -48,6 +48,22 @@ def moves():
     return result
 MOVES = moves()
 
+
+def constant_moves():
+    """Traditional Hybrid A*: each primitive has constant curvature."""
+    result = {}
+    for h, (c, s) in enumerate(YAW):
+        options = []
+        for k in (0, 1, -1, 2, -2):
+            checks = [(c*x-s*y, s*x+c*y, cos(h*DA+a), sin(h*DA+a))
+                      for x, y, a, _ in LOCAL[k,k][9::10]]
+            options.append((k, (h+2*k)%96, checks))
+        result[h] = options
+    return result
+
+
+CONSTANT_MOVES = constant_moves()
+
 def collision_test(scene):
     (w,b),_,_,obstacles = scene
     boxes = [((x+u)/2,(y+v)/2,(u-x)/2,(v-y)/2) for x,y,u,v in obstacles]
@@ -133,7 +149,7 @@ def field(scene):
                 heapq.heappush(queue,(d,(x,y)))
     return dist
 
-def hybrid(scene,directed):
+def hybrid(scene,directed,*,continuous=True):
     _,(x,y),(gx,gy),_ = scene
     free = collision_test(scene)
     guide = field(scene)
@@ -142,7 +158,7 @@ def hybrid(scene,directed):
     count = 0
     while nodes:
         _,_,x,y,h,j,g,parent = heapq.heappop(nodes)
-        key = round(x/RES),round(y/RES),h,j
+        key = (round(x/RES),round(y/RES),h,j) if continuous else (round(x/RES),round(y/RES),h)
         if key in closed:
             continue
         closed.add(key)
@@ -153,10 +169,11 @@ def hybrid(scene,directed):
                 p,link = link
                 path.append(p)
             return path[::-1],len(closed)
-        for k,nh,checks in MOVES[h,j]:
+        options = MOVES[h,j] if continuous else CONSTANT_MOVES[h]
+        for k,nh,checks in options:
             u,v = x+checks[-1][0],y+checks[-1][1]
             i,l = round(u/RES),round(v/RES)
-            key = i,l,nh,k
+            key = (i,l,nh,k) if continuous else (i,l,nh)
             cost = g+STEP+.025*abs(k)+.06*abs(k-j)
             if key in closed or cost>=best.get(key,inf)-1e-9:
                 continue
@@ -169,5 +186,11 @@ def hybrid(scene,directed):
             heapq.heappush(nodes,(cost+1.12*estimate,count,u,v,nh,k,cost,link))
     raise RuntimeError('No hybrid path')
 
-CASES = [('G1_grid',grid,(MAPS[0],)),('G1_hybrid',hybrid,(MAPS[0],False)),
+
+def traditional(scene,directed):
+    return hybrid(scene,directed,continuous=False)
+
+CASES = [('G1_grid',grid,(MAPS[0],)),('G1_traditional',traditional,(MAPS[0],False)),
+         ('G1_hybrid',hybrid,(MAPS[0],False)),
          ('G2_position',hybrid,(MAPS[1],False)),('G2_pose',hybrid,(MAPS[1],True))]
+

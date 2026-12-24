@@ -31,11 +31,11 @@ def marker(group, idx, kind, location, scale, color, alpha=1.0):
 def samples(data):
     # Use every grid vertex, including both orientations at each corner.
     # Reduce only the display payload for continuous trajectories.
-    if 't_s' not in data:
+    if 'kappa_per_m' not in data:
         arc = data['s_m']
         return np.unique(np.r_[0, np.where(np.diff(arc) == 0)[0],
                                np.where(np.diff(arc) == 0)[0] + 1, len(arc) - 1])
-    return np.arange(0, len(data['x_m']), 5)
+    return np.unique(np.r_[np.arange(0, len(data['x_m']), 5),len(data['x_m'])-1])
 
 
 def path_message(data, stamp):
@@ -102,7 +102,8 @@ def scene_message(scene, trajectories):
 def vehicle_message(trajectories, elapsed):
     items = []
     for name, data in trajectories.items():
-        if 't_s' not in data:
+        # Map displays raw searches; replay the improved trajectory in G1.
+        if 't_s' not in data or name.endswith('_fit'):
             continue
         # np.interp holds each car at its own terminal pose until the next loop.
         x, y, heading, steer = [np.interp(elapsed, data['t_s'], data[key])
@@ -124,3 +125,4 @@ def vehicle_message(trajectories, elapsed):
             location = local_pose(axle, side*(HALF-.09), .07, radians(steer) if axle else 0.)
             items.append(marker(name, i+3, Marker.CUBE, location, (.38, .12, .07), INK))
     return MarkerArray(markers=items)
+

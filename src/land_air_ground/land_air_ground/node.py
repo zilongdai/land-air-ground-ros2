@@ -40,7 +40,8 @@ class GroundPlanner(Node):
                 f"clearance={stats['clearance_m']:.3f} m, "
                 f"terminal yaw={stats['yaw_deg']:.2f} deg")
 
-        self.duration = max(t['t_s'][-1] for t in self.data.values() if 't_s' in t)
+        self.duration = max(t['t_s'][-1] for name,t in self.data.items()
+                            if 't_s' in t and not name.endswith('_fit'))
         stamp = self.get_clock().now().to_msg()
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map_pub = self.create_publisher(OccupancyGrid, 'ground/map', latched)
@@ -48,9 +49,13 @@ class GroundPlanner(Node):
         self.stats_pub = self.create_publisher(String, 'ground/metrics', latched)
         self.stats_pub.publish(String(data=json.dumps(summary, allow_nan=False)))
         self.path_pubs = []
-        for topic, data in zip(('baseline_path', 'planned_path'), self.data.values()):
+        topics = ({'baseline_path':'G1_grid','traditional_path':'G1_traditional',
+                   'planned_path':'G1_hybrid','grid_fitted_path':'G1_grid_fit',
+                   'traditional_fitted_path':'G1_traditional_fit'} if scenario=='g1'
+                  else {'baseline_path':'G2_position','planned_path':'G2_pose'})
+        for topic, name in topics.items():
             publisher = self.create_publisher(RosPath, 'ground/' + topic, latched)
-            publisher.publish(path_message(data, stamp))
+            publisher.publish(path_message(self.data[name], stamp))
             self.path_pubs.append(publisher)
 
         self.scene_pub = self.create_publisher(MarkerArray, 'ground/scene', 1)
@@ -90,3 +95,4 @@ def main(args=None):
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+

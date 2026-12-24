@@ -1,5 +1,5 @@
 """Reconstruct paths, apply speed limits, measure clearance and record timings."""
-from .simulate import ( grid, LOCAL, YAW, DA, N, DS, V, ACC, BRAKE,
+from .simulate import ( grid, traditional, LOCAL, YAW, DA, DK, N, DS, V, ACC, BRAKE,
                       LAT, DELTA, RATE, L, HL, HALF, CENTER, FRONT, REAR, TOL)
 import math
 import numpy as np
@@ -27,6 +27,19 @@ def reconstruct(nodes):
             data.append([x+c*dx-s*dy,y+s*dx+c*dy,h*DA+a,q])
     x,y,psi,kappa = np.asarray(data).T
     return np.arange(len(x))*DS,x,y,np.unwrap(psi),kappa
+
+
+def reconstruct_constant(nodes):
+    """Duplicate the arc coordinate at steering jumps; retain both curvatures."""
+    data = [[0., nodes[0][0], nodes[0][1], 0., 0.]]
+    for i, ((x,y,h,j),(_,_,_,k)) in enumerate(zip(nodes,nodes[1:])):
+        c,s = YAW[h]
+        if j != k:
+            data.append([i*N*DS,x,y,h*DA,DK*k])
+        for n,(dx,dy,a,q) in enumerate(LOCAL[k,k],1):
+            data.append([(i*N+n)*DS,x+c*dx-s*dy,y+s*dx+c*dy,h*DA+a,q])
+    a,x,y,psi,kappa = np.asarray(data).T
+    return a,x,y,np.unwrap(psi),kappa
 
 def speed_profile(k):
     # Constant acceleration on each 1 cm interval. Both endpoint speeds
@@ -86,6 +99,8 @@ def analyse(name,func,scene,path,n):
     if func is grid:
         (s,x,y,yaw),extra = grid_samples(path)
         metrics.update(extra)
+    elif func is traditional:
+        s,x,y,yaw,k = reconstruct_constant(path)
     else:
         s,x,y,yaw,k = reconstruct(path)
     clearance = separation(scene,x,y,yaw)
@@ -96,6 +111,13 @@ def analyse(name,func,scene,path,n):
                    min_clearance_s=s[clearance.argmin()])
     columns = dict(s_m=s,x_m=x,y_m=y,yaw_deg=np.degrees(yaw),clearance_m=clearance)
     if func is not grid:
+        delta = np.arctan(L*k)
+        jumps = (np.diff(s)==0) & (abs(np.diff(k))>1e-8)
+        metrics.update(corners=0,curvature_jumps=int(jumps.sum()),
+                       peak_curvature=max(abs(k)),peak_steering_deg=np.degrees(max(abs(delta))),
+                       steering_variation_deg=np.degrees(sum(abs(np.diff(delta)))))
+        columns.update(kappa_per_m=k,steering_deg=np.degrees(delta))
+    if func is not grid and func is not traditional:
         t,v,a,steer,rate = speed_profile(k)
         ay = k*v**2
         columns.update(t_s=t,speed_mps=v,accel_mps2=a,lateral_mps2=ay,kappa_per_m=k,
@@ -109,3 +131,24 @@ def analyse(name,func,scene,path,n):
         if name=='G2_pose':
             assert metrics['yaw_error_deg']<=3.75+1e-6
     return metrics, columns
+
+
+def analyse_fit(scene, x, y, yaw, k):
+    """Shared post-processing metrics for the two discontinuous baselines."""
+    s = np.arange(len(x))*DS
+    gap = separation(scene,x,y,yaw)
+    err = math.hypot(x[-1]-scene[2][0],y[-1]-scene[2][1])
+    assert err<=TOL and gap.min()>=.2
+    t,v,a,delta,rate = speed_profile(k)
+    ay = k*v**2
+    columns = dict(s_m=s,x_m=x,y_m=y,yaw_deg=np.degrees(yaw),clearance_m=gap,
+                   t_s=t,speed_mps=v,accel_mps2=a,lateral_mps2=ay,kappa_per_m=k,
+                   steering_deg=np.degrees(delta),steering_rate_dps=np.degrees(rate))
+    metrics = dict(length_m=s[-1],position_error_m=err,yaw_deg=np.degrees(yaw[-1]),
+                   clearance_m=gap.min(),time_s=t[-1],peak_v=v.max(),end_v=v[-1],
+                   min_ax=a.min(),max_ax=a.max(),peak_lateral=max(abs(ay)),
+                   peak_curvature=max(abs(k)),peak_steering_deg=np.degrees(max(abs(delta))),
+                   peak_rate_dps=np.degrees(max(abs(rate))),
+                   steering_variation_deg=np.degrees(sum(abs(np.diff(delta)))))
+    return metrics,columns
+

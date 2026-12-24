@@ -10,6 +10,9 @@ import numpy as np
 
 from .check import verify
 from .evaluate import analyse
+from .fit import fit_baseline
+from .figure import save_svg
+from .profiles import save_profiles
 from .simulate import CASES, MAPS
 
 
@@ -40,6 +43,25 @@ def run(scenario, root, repeats=1, warm_up=False):
         trajectories[name] = columns
         summary[name] = stats
 
+    # Search timings exclude fitting and speed parameterization. Retain raw
+    # paths separately from the executable, curvature-fitted references.
+    fits = {}
+    for name in ('G1_grid', 'G1_traditional'):
+        if name not in trajectories:
+            continue
+        raw = trajectories[name]
+        if name == 'G1_grid':
+            reference = paths[name][0]
+        else:
+            index = np.r_[True, np.diff(raw['s_m'])>1e-9]
+            reference = np.column_stack((raw['x_m'][index],raw['y_m'][index]))
+        start = perf_counter_ns()
+        (stats,columns),params = fit_baseline(reference)
+        stats['fit_and_speed_ms'] = (perf_counter_ns()-start)/1e6
+        fits[name] = params.tolist()
+        trajectories[name+'_fit'] = columns
+        summary[name+'_fit'] = stats
+
     run_id = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     output = Path(root).expanduser() / scenario / run_id
     output.mkdir(parents=True)
@@ -50,9 +72,14 @@ def run(scenario, root, repeats=1, warm_up=False):
         writer = csv.writer(f)
         writer.writerow(times.keys())
         writer.writerows(zip(*times.values()))
-    for key, value in [('metrics', summary), ('maps', MAPS), ('nodes', paths)]:
+    for key, value in [('metrics', summary), ('maps', MAPS), ('nodes', paths), ('fit_curvature', fits)]:
         (output / (key + '.json')).write_text(
             json.dumps(value, indent=2, allow_nan=False), encoding='utf-8')
+    for group in ('G1','G2'):
+        subset = {name:data for name,data in trajectories.items() if name.startswith(group)}
+        if subset:
+            save_svg(output / (group.lower()+'.svg'), MAPS[int(group[1])-1], subset)
+            save_profiles(output / (group.lower()+'_profiles.svg'), subset)
     return output, trajectories, summary
 
 
@@ -72,3 +99,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

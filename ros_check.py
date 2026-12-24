@@ -36,6 +36,10 @@ def check(scenario, output):
             'scene': (MarkerArray, 1), 'vehicles': (MarkerArray, 1),
         }
 
+        if scenario == 'g1':
+            for name in ('traditional_path','grid_fitted_path','traditional_fitted_path'):
+                topics[name] = (RosPath, static)
+
         def receiver(name):
             def save(message):
                 messages[name] = message
@@ -60,17 +64,23 @@ def check(scenario, output):
         assert len(boxes) == (3 if scenario == 'g1' else 4)
         assert len({(m.color.r, m.color.g, m.color.b) for m in boxes}) == len(boxes)
         assert any((output / scenario).glob('*/' + scenario + '.svg'))
-        for name in ['baseline_path', 'planned_path']:
+        for name, (kind, _) in topics.items():
+            if kind is not RosPath:
+                continue
             assert messages[name].header.frame_id == 'map'
             assert len(messages[name].poses) > 100
         stats = json.loads(messages['metrics'].data)
         if scenario == 'g1':
             assert stats['G1_grid']['corners'] == 17
+            assert stats['G1_traditional']['curvature_jumps'] == 20
+            assert stats['G1_hybrid']['curvature_jumps'] == 0
+            assert stats['G1_traditional_fit']['clearance_m'] >= .2
+            assert stats['G1_grid_fit']['clearance_m'] >= .2
             assert abs(stats['G1_hybrid']['length_m'] - 31.2) < .001
         else:
             assert abs(stats['G2_position']['yaw_error_deg'] - 82.5) < .001
             assert stats['G2_pose']['yaw_error_deg'] < .001
-        print(f'PASS {scenario}: all six topics received and checked.')
+        print(f'PASS {scenario}: all {len(topics)} topics received and checked.')
     finally:
         executor.shutdown()
         for node in nodes:
@@ -83,3 +93,4 @@ if __name__ == '__main__':
     with TemporaryDirectory() as folder:
         for group in ('g1', 'g2'):
             check(group, Path(folder))
+
