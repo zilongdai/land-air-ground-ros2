@@ -1,5 +1,6 @@
 """Publication-quality SVG and 300 dpi PNG from actual experiment arrays."""
 from pathlib import Path
+from .voxel import layer_colors
 from xml.sax.saxutils import escape
 import math
 
@@ -70,68 +71,93 @@ class Canvas:
         self.image.save(output/(name+".png"), dpi=(300,300))
 
 
-def grid_scene(c, world, origin, scale, paths=(), subtitle=None):
-    X,Y,Z = world.size
-    res = world.p.resolution
-    def project(p):
-        x,y,z = p
-        return (origin[0]+scale*(x-0.78*y), origin[1]-scale*(0.32*x+0.42*y+0.92*z))
+def hex_color(rgb):
+    return "#" + "".join(f"{round(component):02x}" for component in rgb)
 
-    def seg(a,b,color=LIGHT,width=0.65):
-        c.line([project(a), project(b)],color,width)
 
-    # Boundary is the room envelope, shown as an outline and gridded back planes.
-    for y in np.arange(0,Y+res/2,res):
-        seg((0,y,0),(X,y,0))
-    for x in np.arange(0,X+res/2,res):
-        seg((x,0,0),(x,Y,0))
-    for z in np.arange(0,Z+0.1,2):
-        seg((X,0,z),(X,Y,z),"#d8e6e9",0.7)
-        seg((0,Y,z),(X,Y,z),"#d8e6e9",0.7)
-    for x in range(0,int(X)+1,2):
-        seg((x,Y,0),(x,Y,Z),"#e0e8ea",0.7)
-    for y in range(0,int(Y)+1,2):
-        seg((X,y,0),(X,y,Z),"#e0e8ea",0.7)
-    for a,b in [((0,0,0),(X,0,0)),((X,0,0),(X,Y,0)),((X,Y,0),(0,Y,0)),((0,Y,0),(0,0,0)),
-                ((X,0,0),(X,0,Z)),((0,Y,0),(0,Y,Z)),((X,Y,0),(X,Y,Z)),
-                ((X,0,Z),(X,Y,Z)),((X,Y,Z),(0,Y,Z))]:
-        seg(a,b,"#8198a8",1.2)
-    for lo,hi in sorted(world.boxes,key=lambda box: float(np.sum(box[:, :2])),reverse=True):
-        x,y,z=lo; u,v,h=hi
-        top = "#8acfa5" if h<4 else "#69bb91" if h<5.5 else "#4ea488"
-        c.polygon([project(q) for q in [(x,y,z),(u,y,z),(u,y,h),(x,y,h)]],"#438875","#336d61",0.8)
-        c.polygon([project(q) for q in [(x,y,z),(x,v,z),(x,v,h),(x,y,h)]],"#327862","#2a6658",0.8)
-        c.polygon([project(q) for q in [(x,y,h),(u,y,h),(u,v,h),(x,v,h)]],top,"#367c67",0.8)
-        for xx in np.arange(x,u+res/2,res):
-            seg((xx,y,z),(xx,y,h),"#76b29c",0.45)
-            seg((xx,y,h),(xx,v,h),"#3b9478",0.5)
-        for yy in np.arange(y,v+res/2,res):
-            seg((x,yy,z),(x,yy,h),"#69a68f",0.45)
-            seg((x,yy,h),(u,yy,h),"#3b9478",0.5)
-        for zz in np.arange(z,h+res/2,res):
-            seg((x,y,zz),(u,y,zz),"#76b29c",0.45)
-            seg((x,y,zz),(x,v,zz),"#69a68f",0.45)
-    for path,color,dashed in paths:
-        pts=[project(q) for q in path]
-        c.line(pts,"white",4.5)
-        c.line(pts,color,2.4,dashed)
-    for voxel,label,color in ((world.start,"Start",BLUE),(world.goal,"Goal","#8b417e")):
-        pt=world.point(voxel)
-        seg((pt[0],pt[1],0),pt,color,0.9)
-        p=project(pt)
-        c.circle(p,4.7,color)
-        c.text((p[0]+7,p[1]-10),label,13,color,bold=True)
-    for axis,point in (("x / m",(X+1,0,0)),("y / m",(0,Y+1,0)),("z / m",(X,Y,Z+0.55))):
-        c.text(project(point),axis,12,GRAY)
-    for n in range(0,int(X)+1,5):
-        p=project((n,0,0))
-        c.text((p[0],p[1]+12),n,10,GRAY,"middle")
-    for n in range(5,int(Y)+1,5):
-        p=project((0,n,0))
-        c.text((p[0]-9,p[1]+6),n,10,GRAY,"end")
-    for n in range(2,int(Z)+1,2):
-        p=project((X,Y,n))
-        c.text((p[0]+6,p[1]),n,10,GRAY)
+def draw_voxels(canvas, world, project, top_view):
+    # Project only exposed faces of occupied cubes. In this camera octant
+    # increasing x, decreasing y and increasing z are nearer the viewer.
+    raw = world.raw
+    palette = layer_colors(world)
+    faces = [
+        ((0, 0, 1), ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)), 1.0),
+        ((1, 0, 0), ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)), .80),
+        ((0, -1, 0), ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)), .94),
+    ]
+    visible = []
+    padded = np.pad(raw, 1)
+    for normal, corners, light in faces[:1 if top_view else 3]:
+        slices = tuple(slice(1 + d, 1 + d + n) for d, n in zip(normal, raw.shape))
+        for x, y, z in np.argwhere(raw & ~padded[slices]).tolist():
+            visible.append((x - y + z, x, y, z, corners, light))
+    step = world.p.resolution
+    for _, x, y, z, corners, light in sorted(visible, key=lambda face: face[0]):
+        vertices = [project(((x+i)*step, (y+j)*step, (z+k)*step)) for i,j,k in corners]
+        rgb = palette[z] * light
+        canvas.polygon(vertices, hex_color(rgb), hex_color(.66*rgb), .5)
+
+
+def render_map(world, top_view=False):
+    width, border = 1240, 36
+    angle = math.radians(0 if top_view else 17)
+    elevation = math.radians(90 if top_view else 50)
+    ca, sa = math.cos(angle), math.sin(angle)
+    ce, se = math.cos(elevation), math.sin(elevation)
+    X, Y, _ = world.size
+    Z = world.boxes[:, 1, 2].max()
+    scale = (width - 2*border) / (X*ca + Y*sa)
+    height = math.ceil(2*border + scale*((X*sa+Y*ca)*se+Z*ce))
+    c = Canvas(width, height)
+
+    def project(point):
+        x, y, z = point
+        return (border + scale*(x*ca + y*sa),
+                border + scale*((x*sa + (Y-y)*ca)*se + (Z-z)*ce))
+
+    step = world.p.resolution
+    for x in np.arange(0, X+step/2, step):
+        c.line([project((x,0,0)), project((x,Y,0))], "#d8dee4", .75)
+    for y in np.arange(0, Y+step/2, step):
+        c.line([project((0,y,0)), project((X,y,0))], "#d8dee4", .75)
+    draw_voxels(c, world, project, top_view)
+    return c, project
+
+
+def map_variants(output, world, results):
+    # Reuse the projected geometry for each variant. White casings make
+    # overflight visible above the walls, even in the vertical projection.
+    for top_view in (False, True):
+        base, project = render_map(world, top_view)
+        variants = ([("01_voxel_map_top", None), ("07_plan_view", "adjusted"),
+                     ("09_g4_plan_view", "shared")] if top_view else
+                    [("01_voxel_map", None), ("02_raw_paths", "raw"),
+                     ("03_smoothed_paths", "adjusted"), ("08_g4_flight", "shared")])
+        for name, mode in variants:
+            c = Canvas(base.w, base.h)
+            c.image.paste(base.image)
+            c.svg = base.svg.copy()
+            if mode:
+                methods = ["lazy_theta"] if mode == "shared" else ["lazy_theta", "astar"]
+                paths = []
+                for method in methods:
+                    record = results[method]
+                    xyz = record["raw"] if mode == "raw" else record["adjusted"][:, 1:4]
+                    paths.append([project(p) for p in xyz])
+                for path in paths:
+                    c.line(path, "white", 7)
+                c.line(paths[0], "#123758", 4.1)
+                if len(paths) == 2:
+                    c.line(paths[1], "#f07716", 3.4, True)
+                    legend(c, [("3D A*", "#f07716", True),
+                               ("3D Lazy Theta*", "#123758", False)], 44, 16)
+            for index, label, color in [(world.start, "Start", "#00664e"),
+                                        (world.goal, "Goal", "#ae174c")]:
+                x, y = project(world.point(index))
+                c.circle((x,y), 9, color)
+                offset = (0, -24) if top_view else ((-18, -23) if index == world.start else (-30, 12))
+                c.text((x+offset[0], y+offset[1]), label, 17, color, "middle", True)
+            c.save(output, name)
 
 
 def legend(c, entries, x, y):
@@ -173,23 +199,7 @@ def plot(c, box, series, xlabel, ylabel, limit=None, ymin=0, ymax=None):
 
 def make_figures(output, world, results, summary, data, timing):
     output=Path(output)
-    c=Canvas(1050,740)
-    c.text((35,28),"Shared 3D voxel environment",22,INK,bold=True)
-    c.text((35,56),"22 × 17 × 12 m   |   voxel resolution 0.5 m",15,GRAY)
-    grid_scene(c,world,(405,650),23)
-    c.text((38,715),"Physical obstacles shown; planning uses inflated occupied voxels and room boundary.",14,GRAY)
-    c.save(output,"01_voxel_map")
-    for key,name in (("raw","02_raw_paths"),("adjusted","03_smoothed_paths")):
-        c=Canvas(1050,740)
-        c.text((35,28),"3D path search comparison" if key=="raw" else "Quintic Bézier flight trajectories",22,INK,bold=True)
-        legend(c,[("3D A*",ORANGE,True),("3D Lazy Theta*",BLUE,False)],35,58)
-        paths=[]
-        for method,color,dashed in (("astar",ORANGE,True),("lazy_theta",BLUE,False)):
-            r=results[method][key]
-            paths.append((r if key=="raw" else r[::3,1:4],color,dashed))
-        grid_scene(c,world,(405,650),23,paths)
-        c.text((38,715),"Path lines are overlaid for visibility. The same 3D map and clearance rules apply.",14,GRAY)
-        c.save(output,name)
+    map_variants(output, world, results)
     c=Canvas(1040,490)
     legend(c,[("3D A*",ORANGE,True),("3D Lazy Theta*",BLUE,False),("Safety margin",GRAY,True)],75,25)
     for k, ylabel, col, limit in [(0,"Altitude / m",3,None),(1,"Body clearance / m",14,world.p.margin)]:
@@ -224,35 +234,3 @@ def make_figures(output, world, results, summary, data, timing):
         series.append((np.arange(1,len(vals)+1),vals,color,ds))
     plot(c,(90,110,880,270),series,"Repeat index","Search time / ms")
     c.save(output,"06_search_time")
-    c=Canvas(920,750)
-    c.text((35,25),"Plan view of the 3D flight trajectories",22,INK,bold=True)
-    legend(c,[("3D A*",ORANGE,True),("3D Lazy Theta*",BLUE,False)],35,57)
-    x0,y0,scale=90,660,34
-    def xy(x,y): return (x0+scale*x,y0-scale*y)
-    X,Y,_=world.size
-    for x in np.arange(0,X+0.25,0.5):
-        c.line([xy(x,0),xy(x,Y)],LIGHT,0.6)
-    for y in np.arange(0,Y+0.25,0.5):
-        c.line([xy(0,y),xy(X,y)],LIGHT,0.6)
-    for lo,hi in world.boxes:
-        x,y,_=lo; u,v,h=hi
-        c.polygon([xy(x,y),xy(u,y),xy(u,v),xy(x,v)],"#9dceb1","#57866a",1.1)
-        c.text(xy((x+u)/2,(y+v)/2),f"{h:g} m",12,INK,"middle")
-    for method,color,ds in (("astar",ORANGE,True),("lazy_theta",BLUE,False)):
-        A=data[method]
-        pts=[xy(row[1],row[2]) for row in A[::3]]
-        c.line(pts,"white",4.2)
-        c.line(pts,color,2.2,ds)
-    for q,label,color in ((world.start,"Start",BLUE),(world.goal,"Goal","#8b417e")):
-        p=xy(*world.point(q)[:2])
-        c.circle(p,5,color)
-        c.text((p[0]+9,p[1]-12),label,13,color,bold=True)
-    c.line([xy(0,0),xy(X,0),xy(X,Y),xy(0,Y),xy(0,0)],GRAY,1)
-    for x in range(0,int(X)+1,2):
-        p=xy(x,0); c.text((p[0],p[1]+15),x,12,GRAY,"middle")
-    for y in range(0,int(Y)+1,2):
-        p=xy(0,y); c.text((p[0]-10,p[1]),y,12,GRAY,"end")
-    c.text((465,700),"x / m",14,INK,"middle")
-    c.text((30,90),"y / m",14,INK)
-    c.text((35,731),"Obstacle labels show heights. See altitude and clearance curves for vertical separation.",13,GRAY)
-    c.save(output,"07_plan_view")

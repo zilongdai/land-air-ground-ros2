@@ -13,6 +13,7 @@ from std_msgs.msg import String, ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
 
 from .benchmark import run, save
+from .voxel import layer_colors, surface_grid
 
 
 def point(x):
@@ -23,8 +24,8 @@ def color(rgb, alpha=1.0):
     return ColorRGBA(r=float(rgb[0]), g=float(rgb[1]), b=float(rgb[2]), a=float(alpha))
 
 
-BLUE = (0.07, 0.39, 0.65)
-ORANGE = (0.80, 0.36, 0.12)
+BLUE = (0.07, 0.22, 0.35)
+ORANGE = (0.94, 0.47, 0.09)
 
 
 class FlightDemo(Node):
@@ -91,26 +92,28 @@ class FlightDemo(Node):
         w = self.world
         res = w.p.resolution
         markers = []
-        voxels = self.marker("physical_voxels", 0, Marker.CUBE_LIST, (0.28, 0.65, 0.46), (res*0.97,)*3)
+        palette = layer_colors(w) / 255.0
+        voxels = self.marker("physical_voxels", 0, Marker.CUBE_LIST, (1, 1, 1), (res,)*3)
         for q in np.argwhere(w.raw):
             voxels.points.append(point(w.point(q)))
-            h = q[2]/max(1, w.p.shape[2]-1)
-            voxels.colors.append(color((0.20+0.22*h, 0.57+0.25*h, 0.42+0.14*h)))
+            voxels.colors.append(color(palette[q[2]]))
         markers.append(voxels)
+        markers.append(self.line("voxel_edges", 0, surface_grid(w),
+                                 (0.18, 0.21, 0.26), 0.012, True))
         if self.get_parameter("show_inflated").value:
             inflated = self.marker("inflated_voxels", 0, Marker.CUBE_LIST, (0.7, 0.16, 0.45), (res,)*3, 0.055)
             inflated.points = [point(w.point(q)) for q in np.argwhere(w.blocked & ~w.raw)]
             markers.append(inflated)
         grid = []
-        X,Y,Z = w.size
+        X,Y,_ = w.size
         for x in np.arange(0, X+res/2, res):
             grid.extend([(x,0,0),(x,Y,0)])
         for y in np.arange(0, Y+res/2, res):
             grid.extend([(0,y,0),(X,y,0)])
-        markers.append(self.line("floor_grid",0,grid,(0.70,0.76,0.80),0.012,True))
-        bounds = [(0,0,0),(X,0,0),(X,Y,0),(0,Y,0),(0,0,0)]
-        markers.append(self.line("map_boundary",0,bounds,(0.33,0.45,0.56),0.055))
-        for i, (q, label, rgb) in enumerate(((w.start,"Start",BLUE),(w.goal,"Goal",(0.55,0.18,0.42)))):
+        markers.append(self.line("floor_grid", 0, grid, (0.84, 0.87, 0.89), 0.018, True))
+        endpoints = [(w.start, "Start", (0.0, 0.40, 0.31)),
+                     (w.goal, "Goal", (0.68, 0.09, 0.30))]
+        for i, (q, label, rgb) in enumerate(endpoints):
             p = w.point(q)
             m = self.marker("endpoints",i,Marker.SPHERE,rgb,(0.36,)*3)
             m.pose.position = point(p)

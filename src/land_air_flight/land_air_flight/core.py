@@ -11,7 +11,7 @@ import numpy as np
 @dataclass
 class Parameters:
     resolution: float = 0.5
-    shape: tuple = (44, 34, 24)
+    shape: tuple = (80, 44, 24)
     radius: float = 1.25
     margin: float = 0.25
     mass: float = 20.0
@@ -30,17 +30,21 @@ class World:
         self.p = p or Parameters()
         self.size = np.array(self.p.shape) * self.p.resolution
         # Integer voxel boundaries, placed on a common 0.5 m grid.
+        # The outer wall is occupied geometry, not an axes frame.
         self.boxes = np.array([
-            [[7, 8, 0], [13, 26, 12]],
-            [[13, 19, 0], [23, 26, 8]],
-            [[19, 5, 0], [26, 13, 10]],
-            [[29, 15, 0], [34, 29, 13]],
-            [[34, 6, 0], [38, 12, 7]],
-            [[15, 29, 0], [21, 32, 5]],
-            [[27, 2, 0], [31, 5, 5]],
+            [[0, 0, 0], [80, 2, 18]],
+            [[0, 42, 0], [80, 44, 18]],
+            [[0, 2, 0], [2, 42, 18]],
+            [[78, 2, 0], [80, 42, 18]],
+            [[14, 2, 0], [18, 42, 8]],
+            [[18, 21, 0], [28, 25, 8]],
+            [[33, 11, 0], [38, 42, 14]],
+            [[46, 2, 0], [51, 30, 14]],
+            [[62, 2, 0], [67, 42, 8]],
+            [[55, 34, 0], [62, 38, 8]],
         ], dtype=float) * self.p.resolution
-        self.start = (4, 4, 5)
-        self.goal = (39, 29, 5)
+        self.start = (7, 16, 5)
+        self.goal = (73, 33, 5)
         self.raw = np.zeros(self.p.shape, dtype=bool)
         self.blocked = np.zeros(self.p.shape, dtype=bool)
         grid = np.indices(self.p.shape).transpose(1, 2, 3, 0)

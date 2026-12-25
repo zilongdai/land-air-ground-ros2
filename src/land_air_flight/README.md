@@ -23,14 +23,27 @@ ros2 run land_air_flight benchmark --repeat 10 --output air_results/benchmark
 
 ## 实验设计
 
-- 地图 22 × 17 × 12 m，0.5 m 体素，7 个不同高度的矩形障碍物。起点 (2.25, 2.25, 2.75) m，终点 (19.75, 14.75, 2.75) m。以 1.25 m 球体包络整体，加安全距离 0.25 m。膨胀包含地图边界，禁止穿角。
+- 地图 40 × 22 × 12 m，体素边长 0.5 m。外墙高 9 m，左右带横向凸台的隔墙高 4 m，中间两道交错隔墙高 7 m。起点 (3.75, 8.25, 2.75) m，终点 (36.75, 16.75, 2.75) m。以 1.25 m 球体包络整体，加安全距离 0.25 m。膨胀包含地图边界，禁止穿角。
 - 第3组：3D A* 和 3D Lazy Theta* 使用同一 26 邻域、欧氏代价和启发函数。每种方法执行相同的视线简化、局部凸安全走廊、五次 Bézier 最小加加速度优化和时间调整。搜索重复交替运行，排除地图构建和后处理，记录中位数及四分位数。
 - 第4组：使用第3组 Lazy Theta* 的曲线控制点。初始段时长 max(段长/3.5, 0.6) s，由连续推力、倾角、速度和加速度约束检查，利用二分法全段等比例延长时间；控制点固定，保留速度及加速度的连续性。通过导数曲线细分后的控制点凸包作连续约束检查。
 - 仿真参数：质量 20 kg，重力加速度 9.81 m/s²，合推力上限 313.92 N（1.6 倍重力），倾角上限 30°，速度上限 6 m/s，加速度上限 7 m/s²。以上为可修改的仿真假设。若已有实物参数，请修改 core.py 中 Parameters 后重新运行。
 
 ## 结果文件
 
-`metrics.json`：两组指标、重复次数和运行环境；`metrics.csv`：指标表；`search_repeats.csv`：逐次求解耗时；`*_trajectory.csv`：时间、位置、速度、加速度、合推力、倾角、净空和超限标记；`*_raw.csv`、`*_waypoints.csv`：航路点；`controls.json`：走廊半空间和曲线控制点；`voxel_map.npz`：原始/膨胀栅格；`01–07*.png/svg`：300 dpi 图片及矢量图。
+`metrics.json`：两组指标、重复次数和运行环境；`metrics.csv`：指标表；`search_repeats.csv`：逐次求解耗时；`*_trajectory.csv`：时间、位置、速度、加速度、合推力、倾角、净空和超限标记；`*_raw.csv`、`*_waypoints.csv`：航路点；`controls.json`：走廊半空间和曲线控制点；`voxel_map.npz`：原始/膨胀栅格；制图结果包括 300 dpi PNG 和 SVG 矢量图。
+
+### 地图与路径图
+
+在仓库根目录执行 `bash run_air.sh benchmark`，图片输出到 `air_results/benchmark/`。所有障碍物依据体素中心的实际高度共用红、黄、绿、青、蓝、紫色带。外墙参与碰撞检测。正交投影的俯角分别为 50° 和 90°。俯视图中的路径穿过墙体投影处表示从墙上方飞越，飞行高度和净距见 `04_altitude_clearance`。
+
+| 内容 | 50° 斜视图 | 90° 俯视图 |
+|---|---|---|
+| 地图和起终点 | `01_voxel_map` | `01_voxel_map_top` |
+| 第3组原始路径 | `02_raw_paths` | — |
+| 第3组平滑轨迹对比 | `03_smoothed_paths` | `07_plan_view` |
+| 第4组配时调整前后的共同轨迹 | `08_g4_flight` | `09_g4_plan_view` |
+
+第4组仅调整段时长，几何轨迹重合，两种配时的约束曲线见 `05_time_constraints`。RViz 默认使用可旋转的 Orbit 透视视图，在 Views 面板选择 Plan view 可切换到正交俯视图。
 
 合推力和倾角依据平动模型计算。对每段速度和加速度 Bézier 控制多边形进行四级 de Casteljau 细分，在每个子段控制点上检查，作为整个连续轨迹的保守证书。曲线位置在全部安全走廊内；净空指标按未膨胀障碍物及地图边界测量，扣除平台球形包络半径。每段用 241 个等间隔参数点计算采样指标，公共端点只记一次。尚未验证姿态闭环、旋翼力矩分配及实际电机限制。
 
@@ -38,7 +51,7 @@ ros2 run land_air_flight benchmark --repeat 10 --output air_results/benchmark
 
 | 话题 | 类型 | 内容 |
 |---|---|---|
-| /air/scene | visualization_msgs/MarkerArray | 实际体素、边界、起终点、搜索折线与平滑曲线 |
+| /air/scene | visualization_msgs/MarkerArray | 按高度着色的体素、地面网格、起终点、搜索折线与平滑曲线 |
 | /air/vehicles | visualization_msgs/MarkerArray | 两种方案的参考位置播放 |
 | /air/planned_path | nav_msgs/Path | 本文算法轨迹 |
 | /air/baseline_path | nav_msgs/Path | 基准算法轨迹 |
