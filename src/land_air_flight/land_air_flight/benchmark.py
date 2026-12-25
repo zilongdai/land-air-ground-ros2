@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import platform
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -11,8 +12,8 @@ import numpy as np
 from .core import World, search, process, trajectory, dynamics, certify, length
 
 
-def metrics(world, P, T):
-    t, pos, vel, acc = trajectory(P, T)
+def metrics(world, P, T, samples=None):
+    t, pos, vel, acc = trajectory(P, T) if samples is None else samples
     speed, accel, thrust, tilt = dynamics(vel, acc, world.p)
     p = world.p
     clearance = world.clearance(pos)
@@ -44,40 +45,64 @@ def continuity(P, T):
     return [float(np.max(np.linalg.norm(z[:-1, -1]-z[1:, 0], axis=1))) for z in (P, v, a)]
 
 
+TIMING_STAGES = ("search", "simplify", "corridor", "initial_time", "bezier",
+                 "retime", "sampling", "planning")
+
+
+def plan_once(world, method):
+    # Wall time spans the entire solve, including path validation and sampling.
+    start = time.perf_counter()
+    path, stats = search(world, lazy=method == "lazy_theta")
+    way, cor, P, T, scale = process(world, path, timing=stats)
+    sampling = time.perf_counter()
+    samples = trajectory(P, T * scale)
+    end = time.perf_counter()
+    stats["sampling_ms"] = (end - sampling) * 1000
+    stats["planning_ms"] = (end - start) * 1000
+    return (path, way, cor, P, T, scale, samples), stats
+
+
+def timing_summary(trials):
+    result = {}
+    for stage in TIMING_STAGES:
+        values = [row[stage + "_ms"] for row in trials]
+        q1, median, q3 = np.percentile(values, [25, 50, 75])
+        result[stage + "_median_ms"] = float(median)
+        result[stage + "_q1_ms"] = float(q1)
+        result[stage + "_q3_ms"] = float(q3)
+    return result
+
+
 def run(repeat=10):
     if repeat < 1:
         raise ValueError("repeat must be positive")
     world = World()
     results = {}
-    paths = {}
+    plans = {}
     timing = {"astar": [], "lazy_theta": []}
-    # Warm up both methods and alternate run order to limit order bias.
-    for method in ("astar", "lazy_theta"):
-        search(world, lazy=method == "lazy_theta")
+    # Warm up each complete planner, then alternate execution order.
+    for method in timing:
+        plan_once(world, method)
     for trial in range(repeat):
         order = ("astar", "lazy_theta") if trial % 2 == 0 else ("lazy_theta", "astar")
         for method in order:
-            path, stats = search(world, lazy=method == "lazy_theta")
-            if method in paths:
-                assert path == paths[method], "Non-deterministic path"
-            paths[method] = path
+            plan, stats = plan_once(world, method)
+            if method in plans:
+                assert plan[0] == plans[method][0], "Non-deterministic path"
+            plans[method] = plan
             timing[method].append(stats)
     data = {}
     group3 = {}
-    for method, path in paths.items():
-        way, cor, P, T, scale = process(world, path)
+    for method, (path, way, cor, P, T, scale, samples) in plans.items():
         raw = world.point(path)
         initial, initial_data = metrics(world, P, T)
-        final, final_data = metrics(world, P, T*scale)
+        final, final_data = metrics(world, P, T*scale, samples)
         assert final["certified_feasible"] and final["minimum_clearance_m"] >= world.p.margin
         errors = continuity(P, T*scale)
         assert max(errors) < 1e-7
-        times = [r["search_ms"] for r in timing[method]]
         group3[method] = {"raw_length_m": length(raw), "raw_nodes": len(raw),
                           "simplified_length_m": length(way), "waypoints": len(way),
-                          "search_median_ms": float(np.median(times)),
-                          "search_q1_ms": float(np.percentile(times, 25)),
-                          "search_q3_ms": float(np.percentile(times, 75)),
+                          **timing_summary(timing[method]),
                           "expanded_nodes": timing[method][0]["expanded"],
                           "long_los_checks": timing[method][0]["long_los_checks"],
                           "trajectory_generated": True, "time_scale": scale,
@@ -126,6 +151,13 @@ def save(output, world, results, summary, data, timing, figures=True):
         for name, trials in timing.items():
             for k, r in enumerate(trials, 1):
                 writer.writerow([name, k, r["search_ms"], r["expanded"], r["long_los_checks"]])
+    with (output/"planning_repeats.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        columns = [stage + "_ms" for stage in TIMING_STAGES]
+        writer.writerow(["method", "repeat", *columns])
+        for name, trials in timing.items():
+            for k, row in enumerate(trials, 1):
+                writer.writerow([name, k, *(row[key] for key in columns)])
     with (output/"metrics.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["group", "method", "metric", "value"])

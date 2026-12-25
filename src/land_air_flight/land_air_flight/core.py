@@ -408,11 +408,24 @@ def scale_time(P, durations, p):
     return hi * 1.0001
 
 
-def process(world, path):
+def process(world, path, timing=None):
+    start = time.perf_counter()
     way = shorten(world, path)
+    simplified = time.perf_counter()
     cor = corridors(world, way)
+    built = time.perf_counter()
     T = np.maximum(np.linalg.norm(np.diff(way, axis=0), axis=1)/world.p.nominal_speed,
                    world.p.min_segment_time)
+    allocated = time.perf_counter()
     P = quintic(way, T, cor)
+    optimized = time.perf_counter()
     scale = scale_time(P, T, world.p)
+    if timing is not None:
+        timing.update(
+            simplify_ms=(simplified - start) * 1000,
+            corridor_ms=(built - simplified) * 1000,
+            initial_time_ms=(allocated - built) * 1000,
+            bezier_ms=(optimized - allocated) * 1000,
+            retime_ms=(time.perf_counter() - optimized) * 1000,
+        )
     return way, cor, P, T, scale

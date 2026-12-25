@@ -167,7 +167,7 @@ def legend(c, entries, x, y):
         x += 36+len(label)*7.7+30
 
 
-def plot(c, box, series, xlabel, ylabel, limit=None, ymin=0, ymax=None):
+def plot(c, box, series, xlabel, ylabel, limit=None, ymin=0, ymax=None, trials=False):
     x,y,w,h=box
     xs=np.concatenate([a for a,b,_,_ in series])
     ys=np.concatenate([b for a,b,_,_ in series])
@@ -178,11 +178,16 @@ def plot(c, box, series, xlabel, ylabel, limit=None, ymin=0, ymax=None):
         ymax=ymin+1
     def transform(a,b):
         return (x+w*a/xmax,y+h-h*(b-ymin)/(ymax-ymin))
-    for k in range(6):
-        xx=xmax*k/5
+    if trials:
+        count = int(xmax)
+        xmax = count + 1
+        ticks = range(1, count+1, max(1, math.ceil(count/15)))
+    else:
+        ticks = np.linspace(0, xmax, 6)
+    for xx in ticks:
         p=transform(xx,ymin)
         c.line([(p[0],y),(p[0],y+h)],LIGHT,0.7)
-        c.text((p[0],y+h+16),f"{xx:.1f}",12,GRAY,"middle")
+        c.text((p[0],y+h+16),str(xx) if trials else f"{xx:.1f}",12,GRAY,"middle")
     for k in range(5):
         yy=ymin+(ymax-ymin)*k/4
         p=transform(0,yy)
@@ -192,7 +197,11 @@ def plot(c, box, series, xlabel, ylabel, limit=None, ymin=0, ymax=None):
     if limit is not None:
         c.line([transform(0,limit),transform(xmax,limit)],GRAY,1.2,True)
     for a,b,color,dashed in series:
-        c.line([transform(xx,yy) for xx,yy in zip(a,b)],color,2,dashed)
+        points = [transform(xx,yy) for xx,yy in zip(a,b)]
+        c.line(points,color,2,dashed)
+        if trials and len(points) <= 60:
+            for point in points:
+                c.circle(point, 4.5, color)
     c.text((x,y-13),ylabel,14,INK,bold=True)
     c.text((x+w/2,y+h+37),xlabel,13,INK,"middle")
 
@@ -225,12 +234,15 @@ def make_figures(output, world, results, summary, data, timing):
             series.append((A[selected,0],A[selected,col],color,ds))
         plot(c,(72+(i%2)*510,90+(i//2)*365,440,275),series,"Flight time / s",ylabel,limit)
     c.save(output,"05_time_constraints")
-    c=Canvas(1050,450)
-    c.text((40,28),"Search time across repeated trials",20,INK,bold=True)
-    legend(c,[("3D A*",ORANGE,True),("3D Lazy Theta*",BLUE,False)],75,60)
-    series=[]
-    for method,color,ds in (("astar",ORANGE,True),("lazy_theta",BLUE,False)):
-        vals=np.array([r["search_ms"] for r in timing[method]])
-        series.append((np.arange(1,len(vals)+1),vals,color,ds))
-    plot(c,(90,110,880,270),series,"Repeat index","Search time / ms")
-    c.save(output,"06_search_time")
+    for key, label, name in [
+        ("search_ms", "Search time / ms", "06_search_time"),
+        ("planning_ms", "Total planning time / ms", "10_planning_time"),
+    ]:
+        c = Canvas(960, 420)
+        legend(c, [("3D A*", ORANGE, True), ("3D Lazy Theta*", BLUE, False)], 355, 27)
+        series = []
+        for method, color, dashed in (("astar", ORANGE, True), ("lazy_theta", BLUE, False)):
+            values = [trial[key] for trial in timing[method]]
+            series.append((np.arange(1, len(values)+1), values, color, dashed))
+        plot(c, (74, 66, 852, 300), series, "Trial", label, trials=True)
+        c.save(output, name)
